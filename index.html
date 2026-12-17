@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Amiga secreta</title>
+<style>
+:root{--f:#f3effb;--c:#fff;--t:#2b1a4a;--a:#6a35c9;--l:#d8ccf0;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media (prefers-color-scheme:dark){:root{--f:#1b1230;--c:#291c47;--t:#f1eaff;--a:#b897ff;--l:#48346f;color-scheme:dark}}
+body{margin:0;background:var(--f);color:var(--t);font:17px/1.5 system-ui,sans-serif}
+main{max-width:26rem;margin:auto;padding:2rem 1.25rem}
+h1{font:700 2.4rem/1.1 Georgia,serif;margin:0 0 1.5rem}
+h2{font-size:1.1rem;margin:2.5rem 0 .5rem}
+input,button{font:inherit;border-radius:.6rem;padding:.7rem 1rem;border:2px solid var(--l)}
+input{width:100%;box-sizing:border-box;background:var(--c);color:var(--t)}
+button{background:var(--a);border-color:var(--a);color:var(--f);font-weight:600;cursor:pointer;margin-top:.6rem}
+#res{font:700 1.6rem/1.3 Georgia,serif;margin:1rem 0}
+ul{list-style:none;padding:0}
+li{display:flex;justify-content:space-between;align-items:center;gap:.5rem;border-bottom:1px solid var(--l);padding:.4rem 0}
+li button{margin:0;padding:.4rem .7rem;font-size:.9rem}
+</style>
+</head>
+<body>
+<main>
+  <h1>Amiga secreta</h1>
+  <label for="cod">Digite o seu código</label>
+  <input id="cod" autocomplete="off" autocapitalize="characters">
+  <button id="ver">Ver quem eu tirei</button>
+  <div id="res" aria-live="polite"></div>
+
+  <h2>Só para quem organiza</h2>
+  <p>Sorteie uma vez e mande para cada amiga o código dela. Não teste o código das outras.</p>
+  <button id="sortear">Sortear</button>
+  <ul id="lista"></ul>
+  <div id="aviso" aria-live="polite"></div>
+</main>
+
+<script>
+const N = ["Heloisa Albuquerque", "Heloisa Montebelo", "Bianca", "Bárbara", "Lorrana"];
+const P = 7919, K = "amiga-secreta";
+const $ = id => document.getElementById(id);
+const rnd = n => crypto.getRandomValues(new Uint32Array(1))[0] % n;
+
+function travar() {
+  $("ver").disabled = true;
+  $("ver").style.opacity = .5;
+  $("cod").disabled = true;
+}
+
+$("ver").onclick = () => {
+  const s = $("cod").value.trim().toUpperCase(), r = $("res");
+  const m = parseInt(s, 36) / P, p = m % 25, g = Math.floor(p / 5), t = p % 5;
+  if (!(/^[0-9A-Z]+$/.test(s) && Number.isInteger(m) && m > 0 && g !== t)) {
+    r.textContent = "Código não encontrado. Confira se copiou inteiro.";
+    return;
+  }
+  r.textContent = N[g] + ", você tirou: " + N[t] + ". Anote agora, porque não dá para ver de novo.";
+  travar();
+  try { localStorage.setItem(K + "-visto", "1"); } catch (e) {}
+};
+
+function mostrar(codigos) {
+  $("lista").textContent = "";
+  codigos.forEach((code, i) => {
+    const li = document.createElement("li");
+    const s = document.createElement("span");
+    const b = document.createElement("button");
+    s.textContent = N[i];
+    b.textContent = "Copiar código";
+    b.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(code);
+        b.textContent = "Copiado";
+      } catch (e) {
+        $("aviso").textContent = "Copie o código de " + N[i] + ": " + code;
+      }
+    };
+    li.append(s, b);
+    $("lista").append(li);
+  });
+  $("sortear").hidden = true;
+}
+
+$("sortear").onclick = () => {
+  const o = [0, 1, 2, 3, 4];
+  for (let i = 4; i > 0; i--) {
+    const j = rnd(i + 1);
+    [o[i], o[j]] = [o[j], o[i]];
+  }
+  const c = [];
+  o.forEach((g, i) => {
+    c[g] = ((g * 5 + o[(i + 1) % 5] + 25 * (100 + rnd(5000))) * P).toString(36).toUpperCase();
+  });
+  try { localStorage.setItem(K, JSON.stringify(c)); } catch (e) {}
+  mostrar(c);
+};
+
+try {
+  const c = JSON.parse(localStorage.getItem(K));
+  if (c && c.length === 5) mostrar(c);
+  if (localStorage.getItem(K + "-visto")) {
+    travar();
+    $("res").textContent = "Você já viu o seu resultado neste aparelho.";
+  }
+} catch (e) {}
+</script>
+</body>
+</html>
